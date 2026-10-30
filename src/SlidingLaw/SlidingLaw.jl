@@ -1,4 +1,20 @@
+module SlidingLaw
+
+import WAVI.Grids: reconstruct_on_grid, reconstruct_on_subdomain
+import WAVI.ClimateForcing: update_climate_forcing!
+export reconstruct_on_grid, reconstruct_on_subdomain,  update_climate_forcing!
+export update_β_using_sliding_law!
+
+using Parameters
+
+using WAVI: AbstractSlidingLaw, AbstractModel
+using WAVI.Grids
+using WAVI.Time
+
+
 #add each of the individual sliding laws
+include("./WeertmanSlidingLaw.jl")
+include("./WeertmanRelaxationSlidingLaw.jl")
 include("./coulomb.jl")
 include("./budd.jl")
 include("./tsai.jl")
@@ -6,42 +22,20 @@ include("./tsaiBudd.jl")
 include("./schoof.jl")
 include("./zoetIverson.jl")
 
-struct WeertmanSlidingLaw{T <: Real, W} <: AbstractSlidingLaw
-    drag_coefficient :: W
-    weertman_m :: T
-    reg_speed :: T
-end
 
 """
-WeertmanSlidingLaw(; <kwargs>)
+    update_drag_coefficient!(model::AbstractModel)
 
-
-Keyword arguments
-=================
-- drag_coefficient     : Weertman friction coefficients [Pa (yr/m)^(1/weertman_m)]
-- weertman_m           : Weertman exponent
-- reg_speed            : regularization speed, used to prevent bed speed going to zero
+Update drag coefficient used in the sliding law to account for migration of grounding line.
+This is currently only used for the Weertman sliding law and Weertman part of the Tsai sliding law, 
+as they are the only sliding laws that do not directly depend on effective pressure, which already
+acounts for migration of grounding line.
 """
-
-function WeertmanSlidingLaw(; 
-                        drag_coefficient = 1.0e4,
-                        weertman_m  = 3.0,
-                        reg_speed = 1.0e-5) 
-                        
-    return WeertmanSlidingLaw(
-                            drag_coefficient,
-                            weertman_m,
-                            reg_speed)
-end
-
-"""
-            update_β_using_sliding_law!(sliding_law::WeertmanSlidingLaw, model::AbstractModel)
-
-use Weertman sliding law to calculate basal drag coefficient
-"""
-function update_β_using_sliding_law!(sliding_law::WeertmanSlidingLaw, model::AbstractModel)
+function update_drag_coefficient!(model::AbstractModel)
     @unpack gh=model.fields
-    update_drag_coefficient!(model)
-    gh.β .= gh.drag_coefficient .* ( sqrt.(gh.bed_speed.^2 .+  sliding_law.reg_speed^2 ) ).^(1.0/sliding_law.weertman_m - 1.0)
+    @unpack sliding_law=model
+    gh.drag_coefficient .= sliding_law.drag_coefficient .* gh.grounded_fraction
     return model
+end
+
 end

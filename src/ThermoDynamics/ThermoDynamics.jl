@@ -1,23 +1,19 @@
+module ThermoDynamics
+
+import WAVI.Grids: reconstruct_on_grid, reconstruct_on_subdomain
+import WAVI.ClimateForcing: update_climate_forcing!
+export reconstruct_on_grid, reconstruct_on_subdomain,  update_climate_forcing!
+export update_ice_temperature_and_basal_melt_rate!
+
+using Parameters
+using WAVI.Grids: Grid
+using WAVI: AbstractThermoDynamics, AbstractModel
+using WAVI.Grids
+using WAVI.Time
+
+
 #add each of the individual ice thermodynamics models
+include("./NoThermoDynamics.jl")
 include("./quadratic_temperature_approximation.jl")
 
-struct NoThermoDynamics <: AbstractThermoDynamics
-end
-
-"""
-NoThermoDynamics(; <kwargs>)
-
-
-Keyword arguments
-=================
-- basal_temperature  : basal ice temperature (K)
-"""
-
-"""
-            update_ice_temperature_grounded_melt_rate!(thermo_dynamics::NoThermoDynamics, model::AbstractModel)
-
-no thermodynamics model is used. ice temperature is constant in time
-"""
-function update_ice_temperature_grounded_melt_rate!(thermo_dynamics::NoThermoDynamics, model::AbstractModel)
-    return model
 end

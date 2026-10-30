@@ -22,7 +22,7 @@ using Test, WAVI
 
         #create model 
         model = Model(grid = grid, 
-                      bed_elevation = bed_elevation, 
+                      bed_elevation = bed_elevation,
                       initial_conditions = initial_conditions,
                       shelf_melt_rate = binfile_melt_rate,
                       solver_params = SolverParams(maxiter_picard = 1))

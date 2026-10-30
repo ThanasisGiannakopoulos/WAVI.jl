@@ -13,11 +13,11 @@ hyd_potential_isfixed :: Array{Bool,2}                         # Mask specifying
                     h :: Array{T,2}                            # Ice thickness 
                     s :: Array{T,2}                            # Current surface elevation
                  dhdt :: Array{T,2}                            # Time rate of change of thickness 
-         accumulation :: Array{T,2}                            # Accumulation rate 
-           basal_melt :: Array{T,2}                            # Basal melt rate    
+         accumulation :: Array{T,2}                            # Accumulation rate
+           basal_melt :: Array{T,2}                            # basal melt rate  
                   haf :: Array{T,2}                            # Grid cell height above floatation
     grounded_fraction :: Array{T,2}                            # Grid cell grounded fraction 
-                 dsdh :: Array{T,2}                            # Cange of surface elevation per unit thickness change
+                 dsdh :: Array{T,2}                            # Change of surface elevation per unit thickness change
     shelf_strain_rate :: Array{T,2}                            # Strain rate appropriate for shelf (no basal drag) 
              av_speed :: Array{T,2}                            # Depth averaged speed 
                     u :: Array{T,2}                            # Depth averaged x-velocity 
@@ -39,8 +39,7 @@ hyd_potential_isfixed :: Array{Bool,2}                         # Mask specifying
             dimplicit :: Base.RefValue{Diagonal{T,Array{T,1}}} # Rheological operator (-ρi × g × dt × dshs)
 basal_water_thickness :: Array{T,2}                            # basal water thickness
 hydraulic_potential_b :: Array{T,2}                            # hydraulic potential at the bed
-   effective_pressure :: Array{T,2}                            # effective pressure
-  grounded_basal_melt :: Array{T,2}                            # grounded basal melt rate
+   effective_pressure :: Array{T,2}                            # effective pressure  
      shelf_basal_melt :: Array{T,2}                            # basal melt rate under ice shelves (ie floating ice)
                 θ_ave :: Array{T,2}                            # depth-averaged temperature
               σzzsurf :: Array{T,2}                            # Sigmazzsurf calculated in inversion (see in Arthern 2015 JGeophysRes)
@@ -54,6 +53,7 @@ hydraulic_potential_b :: Array{T,2}                            # hydraulic poten
    vert_shear_heating :: Array{T,2}                            # Vertical shear heating rate calculated in inversion (see in Arthern 2015 JGeophysRes)
          drag_heating :: Array{T,2}                            # SDrag heating rate calculated in inversion (see in Arthern 2015 JGeophysRes)
          preBfactor   :: Array{T,2}                            # preBfactor calculated in inversion (see in Arthern 2015 JGeophysRes)
+             mpi_rank :: Array{T,2}                            # MPI rank for each cell (for visualization)
 end
 
 
@@ -72,9 +72,10 @@ end
             hydraulic_potential_b = zeros(nxh,nyh)
 	        effective_pressure = zeros(nxh,nyh),
             basal_melt = zeros(nxh,nyh),
-            θ_ave = zeros(nxh,nyh))
+            θ_ave = zeros(nxh,nyh),
             grounded_fraction = ones(nxh,nyh),
-            preBfactor = ones(nxh,nyh))
+            preBfactor = ones(nxh,nyh),
+            mpi_rank = -ones(nxh,nyh))
 
 Construct a WAVI.jl HGrid with size (nxh,nyh)
 HGrid stores fields that are defined on the problem's H grid. 
@@ -88,8 +89,8 @@ Keyword arguments
     - 'mask': Mask specifying the model domain
     - 'h_isfixed': Mask specifying points where ice thickness is fixed
     - 'hyd_potential_isfixed': Mask specifying points where the hydraulic potential at the bed is fixed
-    - 'b': (requried) Bed elevation (bottom bathymetry)
-    - 'h': (required) initial thickness of the ice
+    - 'b': (required) Bed elevation (bottom bathymetry)
+    - 'h': initial thickness of the ice
     - 'ηav': depth averaged visosity initially
     - 'grounded_fraction': initial grounded fraction
     - 'basal_water_thickness' : initial basal water thickness
@@ -97,7 +98,8 @@ Keyword arguments
     - 'effective_pressure': initial effective pressure
     - 'basal_melt': initial basal melt rate
     - 'θ_ave': initial depth-averaged temperature
-    - 'preBfactor : preBfactor (1=no damage)
+    - 'preBfactor : preBfactor (1=no viscosity enhancement)
+    - 'mpi_rank: field to store MPI rank identifier  
 """
 function HGrid(;
                 nxh, 
@@ -114,26 +116,54 @@ function HGrid(;
 		        effective_pressure = zeros(nxh,nyh),
                 basal_melt = zeros(nxh,nyh),
                 θ_ave = zeros(nxh,nyh),
-                preBfactor = ones(nxh,nyh)
+                preBfactor = ones(nxh,nyh),
+                mpi_rank = -ones(nxh,nyh),
+                storage_only::Bool = false,
 )
 
+    @debug "HGrid input sizes" sizes = (
+        size_mask = size(mask),
+        size_h_isfixed = size(h_isfixed),
+        size_hyd_potential_isfixed = size(hyd_potential_isfixed),
+        size_b = size(b),
+        size_h = size(h),
+        size_ηav = size(ηav),
+        size_grounded_fraction = size(grounded_fraction),
+        size_basal_water_thickness = size(basal_water_thickness),
+        size_hydraulic_potential_b = size(hydraulic_potential_b),
+        size_effective_pressure = size(effective_pressure),
+        size_basal_melt = size(basal_melt),
+        size_θ_ave = size(θ_ave),
+        size_preBfactor = size(preBfactor),
+        size_mpi_rank = size(mpi_rank),
+    )
+
     #check the sizes of inputs
-    (size(mask) == size(h_isfixed) == size(hyd_potential_isfixed) == size(b) == size(h) == size(ηav) == size(grounded_fraction) == size(basal_water_thickness) == size(hydraulic_potential_b) == size(effective_pressure) == size(basal_melt) == size(θ_ave) == size(preBfactor) == (nxh,nyh)) || throw(DimensionMismatch("Sizes of inputs to HGrid must all be equal to nxh x nyh (i.e. $nxh x $nyh)"))
+    (size(mask) == size(h_isfixed) == size(hyd_potential_isfixed) == size(b) == size(h) == size(ηav) == size(grounded_fraction) == size(basal_water_thickness) == size(hydraulic_potential_b) == size(effective_pressure) == size(basal_melt) == size(θ_ave) == size(preBfactor) == size(mpi_rank) == (nxh,nyh)) || throw(DimensionMismatch("Sizes of inputs to HGrid must all be equal to nxh x nyh (i.e. $nxh x $nyh)"))
 
     #construct operators
-    n = count(mask)
-    crop = Diagonal(float(mask[:]))
-    samp = sparse(1:n,(1:(nxh*nyh))[mask[:]],ones(n),n,nxh*nyh)
-    spread = sparse(samp')
-    cent_xy = c(nyh-1) ⊗ c(nxh-1)
-    dneghηav = Ref(crop*Diagonal(zeros(nxh*nyh))*crop)
-    dimplicit = Ref(crop*Diagonal(zeros(nxh*nyh))*crop)
+    if storage_only
+        n = zero(nxh)
+        crop = Diagonal(Float64[])
+        samp = spzeros(Float64, 0, nxh * nyh)
+        spread = spzeros(Float64, nxh * nyh, 0)
+        cent_xy = _storage_only_kron()
+        dneghηav = Ref(Diagonal(Float64[]))
+        dimplicit = Ref(Diagonal(Float64[]))
+    else
+        n = count(mask)
+        crop = Diagonal(float(mask[:]))
+        samp = sparse(1:n,(1:(nxh*nyh))[mask[:]],ones(n),n,nxh*nyh)
+        spread = sparse(samp')
+        cent_xy = c(nyh-1) ⊗ c(nxh-1)
+        dneghηav = Ref(crop*Diagonal(zeros(nxh*nyh))*crop)
+        dimplicit = Ref(crop*Diagonal(zeros(nxh*nyh))*crop)
+    end
      
     #construct quantities not passed
     s = zeros(nxh,nyh)
     dhdt = zeros(nxh,nyh) 
     accumulation = zeros(nxh,nyh)
-    grounded_basal_melt = zeros(nxh,nyh)
     shelf_basal_melt = zeros(nxh,nyh)
     haf = zeros(nxh,nyh)
     dsdh = ones(nxh,nyh)
@@ -153,7 +183,9 @@ function HGrid(;
     quad_f0 = zeros(nxh,nyh)
     quad_f1 = zeros(nxh,nyh)
     quad_f2 = zeros(nxh,nyh)
-    quad_f2[mask] = h[mask]./(3*ηav[mask])
+    if !storage_only
+        quad_f2[mask] = h[mask]./(3*ηav[mask])
+    end
     σzzsurf=zeros(nxh,nyh) 
     τx_surf=zeros(nxh,nyh) 
     τy_surf=zeros(nxh,nyh) 
@@ -168,15 +200,19 @@ function HGrid(;
     #preBfactor=ones(nxh,nyh) 
 
 
+    # mpi_rank is passed as a parameter (defaults to -1 for non-MPI runs)
+
     #check sizes of everything
     @assert size(mask)==(nxh,nyh); #@assert mask == clip(mask)
     @assert size(h_isfixed)==(nxh,nyh);
     @assert size(hyd_potential_isfixed)==(nxh,nyh);
-    @assert n == count(mask)
-    @assert crop == Diagonal(float(mask[:]))
-    @assert samp == sparse(1:n,(1:(nxh*nyh))[mask[:]],ones(n),n,nxh*nyh)
-    @assert spread == sparse(samp')
-    @assert size(cent_xy) == ((nxh-1)*(nyh-1),nxh*nyh)
+    if !storage_only
+        @assert n == count(mask)
+        @assert crop == Diagonal(float(mask[:]))
+        @assert samp == sparse(1:n,(1:(nxh*nyh))[mask[:]],ones(n),n,nxh*nyh)
+        @assert spread == sparse(samp')
+        @assert size(cent_xy) == ((nxh-1)*(nyh-1),nxh*nyh)
+    end
     @assert size(b)==(nxh,nyh)
     @assert size(h)==(nxh,nyh)
     @assert size(s)==(nxh,nyh)
@@ -206,7 +242,6 @@ function HGrid(;
     @assert size(basal_water_thickness)==(nxh,nyh)
     @assert size(hydraulic_potential_b)==(nxh,nyh)
     @assert size(effective_pressure)==(nxh,nyh)
-    @assert size(grounded_basal_melt)==(nxh,nyh)
     @assert size(shelf_basal_melt)==(nxh,nyh)
     @assert size(θ_ave)==(nxh,nyh)
     @assert size(σzzsurf)==(nxh,nyh)
@@ -220,6 +255,7 @@ function HGrid(;
     @assert size(vert_shear_heating)==(nxh,nyh)
     @assert size(drag_heating)==(nxh,nyh)
     @assert size(preBfactor)==(nxh,nyh)
+    @assert size(mpi_rank)==(nxh,nyh)
 
     #make sure boolean type rather than bitarray
     mask = convert(Array{Bool,2}, mask)
@@ -269,7 +305,6 @@ return HGrid(
             basal_water_thickness,
             hydraulic_potential_b,
 	        effective_pressure,
-            grounded_basal_melt,
             shelf_basal_melt,
             θ_ave,
             σzzsurf, 
@@ -282,6 +317,7 @@ return HGrid(
             shelf_heating,
             vert_shear_heating,
             drag_heating,
-            preBfactor
+            preBfactor,
+            mpi_rank
         )
 end
