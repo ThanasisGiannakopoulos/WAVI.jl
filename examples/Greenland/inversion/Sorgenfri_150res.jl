@@ -6,6 +6,8 @@ using ImageFiltering
 using SparseArrays
 using NCDatasets
 
+using MAT
+
 function driver()
 
    path = "/home/tgia02/repos/WAVIConstructor.jl/examples/outputs/Greenland_Sorgenfri_2022_150.0m_basins_150m_res_min_thick10.0"
@@ -21,6 +23,22 @@ function driver()
    x0 = input["x"][1] - dx/2
    y0 = input["y"][1] - dy/2
 
+   # errors; maybe has to do with the type of matrix that input returns (union of missing and float64)
+
+   # h_mask = input["h_mask"][:,:]
+   # u_iszero = input["u_iszero"][:,:]
+   # v_iszero = input["v_iszero"][:,:]
+   # sigma_grid = input["sigma"][:]
+   # basin_ID = Float64.(input["basinID"][:,:])
+   # bed = input["bed"][:,:]
+   # h = input["thickness"][:,:]
+   # temp = input["temperature"][:,:,:]
+   # accumulation_data = input["accumulation_data"][:,:]
+   # dhdt_data = input["dhdt_data"][:,:]
+   # udata = input["udata"][:,:]
+   # vdata = input["vdata"][:,:]
+   # udatamask_raw = input["udata_mask"][:,:]
+   # vdatamask_raw = input["vdata_mask"][:,:]
 
    h_mask=Array{Float64}(undef,nx,ny);
    read!(path*"/h_mask.bin",h_mask)
@@ -104,7 +122,9 @@ function driver()
                bed_elevation = bed, 
                params = params, 
                #solver_params = solver_params,
-               initial_conditions= initial_conditions) 
+               initial_conditions= initial_conditions,
+               spec = BasicSpec()
+               ) 
    #
    println("The model is made")
 
@@ -161,8 +181,8 @@ function driver()
 
    reltol= 0.5
    abstol= 0.1
-   maxiter= 100#500
-   gmres_restart = 10#50
+   maxiter= 10#500
+   gmres_restart = 3#50
    βgrounded_start=1.e4
    βfloating_start=1.0e-10
    ηstart_guess = 1.0e7
@@ -191,7 +211,7 @@ function driver()
    #JKVstepping parameters
    niter0 = 0
    n_iter_out=1.0
-   max_JKV_iterations = 25
+   max_JKV_iterations = 2#25
    #n_iter_chkpt = 100
    n_iter_pchkpt= 25.0
 
@@ -212,32 +232,29 @@ function driver()
 
    println("About to make inversion_simulation")
 
-   outputs = (h = model.fields.gh.h,
-               u = model.fields.gu.u,
-               uh = model.fields.gh.u,
-               v = model.fields.gv.v,
-               vh = model.fields.gh.v,
-               b = model.fields.gh.b,
-               s = model.fields.gh.s,
-               surf_speed=model.fields.gh.surf_speed,
-               av_speed = model.fields.gh.av_speed,
-               h_mask = model.fields.gh.mask,
-               u_mask =  model.fields.gu.mask,
-               v_mask =  model.fields.gv.mask,
-               grounded_fraction = model.fields.gh.grounded_fraction,
-               beta = model.fields.gh.β,
-               preBfactor = model.fields.g3d.preBfactor,
-               JRMS=inversion.inversion_output.JRMS,
-               JKV=inversion.inversion_output.JKV,
-               #xvelsurf=Gh.us
-               surf_speed_inv=inversion.model.fields.gh.surf_speed,
-               # added on 23/09/2026
+   outputs = (
+    h = "global_fields.gh.h",
+    u = "global_fields.gu.u",
+    uh = "global_fields.gh.u",
+    v = "global_fields.gv.v",
+    vh = "global_fields.gh.v",
+    b = "global_fields.gh.b",
+    s = "global_fields.gh.s",
+    surf_speed = "global_fields.gh.surf_speed",
+    av_speed = "global_fields.gh.av_speed",
+    h_mask = "global_fields.gh.mask",
+    u_mask = "global_fields.gu.mask",
+    v_mask = "global_fields.gv.mask",
+    grounded_fraction = "global_fields.gh.grounded_fraction",
+    beta = "global_fields.gh.β",
+    preBfactor_3d = "global_fields.g3d.preBfactor",
+    preBfactor_2d = "global_fields.gh.preBfactor",#"fields.gh.preBfactor",
+    eta = "global_fields.g3d.η"
+   )
 
-               )
-
-   output_freq = 5
-   out_dir = "./output/Sorgenfri_2022_150res_min_thick10_βpower$(βpower)_Bpower_shelf$(Bpower_shelf)_Bpower_grounded$(Bpower_grounded)"
-   isdir(out_dir) && rm(out_dir, force = true, recursive = true)
+   output_freq = 1
+   out_dir = "./output/Sorgenfri_2022_150res_min_thick10_βpower$(βpower)_Bpower_shelf$(Bpower_shelf)_Bpower_grounded$(Bpower_grounded)_ISMIP7_prep_merge_test_thanasis_dev_MPI"
+   isdir(out_dir) && rm(out_dir, force = false, recursive = false)
    mkdir(out_dir) #make a clean folder for outputs
 
    # save git branch latest commint; for version
@@ -272,7 +289,21 @@ function driver()
 
    println("The inversion test has been run")
 
+   matwrite(
+      joinpath(out_dir, "inversion_metrics.mat"),
+      Dict(
+         "JRMS" => inversion.inversion_output.JRMS,
+         "JKV"  => inversion.inversion_output.JKV,
+         # "preBfactor_2d" => inversion.model.fields.gh.preBfactor
+      )
+   )
 
+   # jldsave(
+   #  joinpath(out_dir, "inversion_metrics.jld2");
+   #  JRMS = inversion.inversion_output.JRMS,
+   #  JKV  = inversion.inversion_output.JKV,
+   #  # preBfactor_2d = inversion.model.fields.gh.preBfactor,
+   # )
 
 end
 

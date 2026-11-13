@@ -34,7 +34,8 @@ using WAVI.Processes:   update_βeff!,
                         update_grounded_fraction_on_huv_grids!,
                         get_rhs_dirichlet!,
                         get_start_guess,
-                        set_velocities!
+                        set_velocities!,
+                        update_glen_b!
 using WAVI.Wavelets:    get_op_diag
                         
 

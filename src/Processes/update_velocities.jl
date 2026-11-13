@@ -45,7 +45,7 @@ function inner_update!(model::AbstractModel)
     update_β!(model)
     update_basal_drag!(model)
     update_glen_b!(model) # does it need update update_preBfactor_3d before?
-    update_damage!(model;store_strain_history = false) # false here; true in update_strain_history! in fracture.jl
+    update_damage!(model;store_strain_history = false) # false here; true in update_strain_history! if params.instant_healing==false, in DruckerPragerPhaseField.jl
     inner_update_viscosity!(model)
     update_av_viscosity!(model)
     update_quadrature_falpha!(model)

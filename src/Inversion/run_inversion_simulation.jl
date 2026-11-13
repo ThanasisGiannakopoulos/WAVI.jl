@@ -47,7 +47,6 @@ function JKVstep!(inversion_simulation)
    
     update_β_inversion!(model,inversion)
     update_preBfactor_inversion!(model,inversion)
-    # CHANGED
     #update_damage!(model) # reserve damage for phase-field and decouple it from inversion for now
     # we need to pass preBfactor to glen_b!; use g3d.preBfactor
     update_preBfactor_3d!(model)
@@ -124,9 +123,23 @@ function run_inversion_simulation!(inversion_simulation)
         end
 
         #check if we have hit an output timestep
+        # if mod(i,inversion_simulation.JKVstepping_params.n_iter_out) == 0
+        #     write_output(inversion_simulation)
+        # end   
+
+        println("writing model beta extrema = ",
+        extrema(inversion_simulation.model.fields.gh.β))
+
+        println("writing inversion beta extrema = ",
+        extrema(inversion_simulation.inversion.model.fields.gh.β))
+
         if mod(i,inversion_simulation.JKVstepping_params.n_iter_out) == 0
-            write_output(inversion_simulation)
-        end   
+            write_output(
+                inversion_simulation.model,
+                inversion_simulation.output_params,
+                inversion_simulation.clock
+            )
+        end
 
     end
     

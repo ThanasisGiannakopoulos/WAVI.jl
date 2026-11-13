@@ -2,7 +2,7 @@ using WAVI, MAT, FileIO, Printf, NCDatasets
 
 function main()
 
-    path = "/home/tgia02/repos/WAVIConstructor.jl/examples/outputs/Greenland_Sorgenfri_2022_150.0m_basins_150m_res_min_thick10.0"
+    path = "/home/tgia02/repos/WAVIConstructor.jl/examples/outputs/Greenland_Sorgenfri_2022_150.0m_min_thick10.0_ISMIP7_prep_merge_test_thanasis_dev_MPI"
 
     input = NCDataset(path*"/wavi_input.nc")
 
@@ -16,8 +16,8 @@ function main()
     y0 = input["y"][1] - dy/2
 
     static_basepath = path
-    inversion_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/inversion/output/Sorgenfri_2022_150res_min_thick10_βpower0.1_Bpower_shelf0.1_Bpower_grounded0.05/"
-    relaxation_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/relaxation/output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_false_instant_healing_true/"
+    inversion_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/inversion/output/Sorgenfri_2022_150res_min_thick10_βpower0.1_Bpower_shelf0.1_Bpower_grounded0.05_ISMIP7_prep_merge_test_thanasis_dev_MPI/"
+    relaxation_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/relaxation/output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_false_instant_healing_false_ISMIP7_prep_merge_test_thanasis_dev_MPI/"
 
     # ============================================================================
     # Load static fields (these don't change during inversion)
@@ -36,6 +36,8 @@ function main()
 
     sigma_grid=Array{Float64}(undef,nσ);
     read!(joinpath(static_basepath,"sigma_grid.bin"),sigma_grid);
+    
+    quadrature_weights = 0.5*[ sigma_grid[2] .- sigma_grid[1] ; sigma_grid[3:end] .- sigma_grid[1:end-2] ; sigma_grid[end] .- sigma_grid[end-1] ]
 
     bed=Array{Float64}(undef,nx,ny);
     read!(joinpath(static_basepath, "bed.bin"),bed);
@@ -63,8 +65,8 @@ function main()
     # ============================================================================
 
     # Load from inversion
-    inversion_iteration = 25 
-    relaxation_iteration = 30
+    inversion_iteration = 2 
+    relaxation_iteration = 10
     # Construct filename for the inversion iteration (format: outfile0000000025.mat)
     mat_filename = @sprintf("outfile%010d.mat", inversion_iteration)
     mat_filepath = joinpath(inversion_output_path, mat_filename)
@@ -83,12 +85,13 @@ function main()
     v = mat_data["v"]  # V velocity (nx, ny+1)
     #beta = mat_data["beta"]  # Beta field (nx, ny)
     #grounded_fraction = mat_data["grounded_fraction"];  # Grounded fraction (nx, ny)
-    preBfactor = mat_data["preBfactor"]
-
+    
     # load damage and viscocity from checkpoint .jld2
-    checkpoint_file = load(inversion_output_path*"PChkpt_0000000025.jld2")
-    fields_3d = checkpoint_file["inversion_simulation"].model.fields.g3d
-    viscosity = fields_3d.η
+    # checkpoint_file = load(inversion_output_path*"PChkpt_0000000025.jld2")
+    # fields_3d = checkpoint_file["inversion_simulation"].model.fields.g3d
+    # viscosity = fields_3d.η
+    viscosity = mat_data["eta"]#fields_3d.η
+    preBfactor = mat_data["preBfactor_2d"] #fields_3d.preBfactor
 
     # # load viscocity and preBfactor from checkpoint .jld2
     # checkpoint_file = load(inversion_output_path*"PChkpt_0000000025.jld2")
@@ -106,9 +109,14 @@ function main()
     
     println("Loading relaxation output from: $relaxation_mat_filepath")
     relaxation_mat_data = matread(relaxation_mat_filepath) #load(mat_filepath)  # Loads a dictionary of arrays
-    damage = relaxation_mat_data["damage"];
+    damage = relaxation_mat_data["damage"]; # 3d
+    damage_depth_avg = 0.0*similar(preBfactor) #2d
+    for i in 1:nσ
+        damage_depth_avg += quadrature_weights[i]*damage[:,:,i]
+    end
     # (1-damage)*preBfactor_new = preBfactor_old; solve for new; to be used in glen_b with both preBfactor and damage, in forward run
-    preBfactor = preBfactor ./ (1.0 .- damage)
+    preBfactor = preBfactor ./ (1.0 .- damage_depth_avg) #2d
+    history = relaxation_mat_data["history"]; #3d
 
     # # Default WAVI parameter values (if not specified in your inversion)
     # density_ice = 918.0  # Default from WAVI
@@ -138,7 +146,8 @@ function main()
         initial_damage = damage,
         initial_u_veloc = u,
         initial_v_veloc = v,
-        initial_preBfactor = preBfactor
+        initial_preBfactor = preBfactor,
+        initial_strain_history = history
     )
 
     # Accumulation rate (static, from original setup)
@@ -151,7 +160,7 @@ function main()
     # NEW: if false, glen_b has preBfactor from g3d, else it has preBfactor and damage (phase-field)
     glen_b_damage = true
     # when false, there is no phase field history save
-    instant_healing = true
+    instant_healing = false
 
     params = Params(accumulation_rate = accumulation_rate,
                     #weertman_c = weertman_c,
@@ -184,7 +193,7 @@ function main()
     niter0 = 0
     step_thickness = true
     dt = 0.0125/365.25#1.0/365.25
-    end_time = 30.0/365.25 #20.
+    end_time = 0.1/365.25 #20.
     chkpt_freq = 5.0/365.25#10.
     pchkpt_freq = 5.0/365.25
 
@@ -200,28 +209,28 @@ function main()
 
     #output parameters
     # Include all fields needed for forward runs, matching inversion outputs
-    outputs = (h = model.fields.gh.h,
-            u = model.fields.gu.u,                    # U-grid velocity (for initial_u_veloc)
-            uh = model.fields.gh.u,                   # H-grid u velocity (depth-averaged)
-            v = model.fields.gv.v,                    # V-grid velocity (for initial_v_veloc)
-            vh = model.fields.gh.v,                   # H-grid v velocity (depth-averaged)
-            grounded_fraction = model.fields.gh.grounded_fraction,
-            beta = model.fields.gh.β,                 # For calculating weertman_c
-            preBfactor = model.fields.g3d.preBfactor,
-            damage = model.fields.g3d.Φ,              # 3D damage field
-            eta_av = model.fields.gh.ηav,             # Depth-averaged viscosity
-            eta = model.fields.g3d.η,                 # Full 3D viscosity (for initial_viscosity)
-            bed_speed = model.fields.gh.bed_speed,    # Needed for weertman_c calculation
-            haf = model.fields.gh.haf,                # Height above flotation, needed for weertman_c calculation
-            temperature = model.fields.g3d.θ,         # 3D temperature field (for initial_temperature)
-            b = model.fields.gh.b,                    # Bed elevation (static, but useful for reference)
-            history = model.fields.g3d.strain_history 
+    outputs = (h = "global_fields.gh.h",
+            u = "global_fields.gu.u",                    # U-grid velocity (for initial_u_veloc)
+            uh = "global_fields.gh.u",                   # H-grid u velocity (depth-averaged)
+            v = "global_fields.gv.v",                    # V-grid velocity (for initial_v_veloc)
+            vh = "global_fields.gh.v",                   # H-grid v velocity (depth-averaged)
+            grounded_fraction = "global_fields.gh.grounded_fraction",
+            beta = "global_fields.gh.β",                 # For calculating weertman_c
+            preBfactor = "global_fields.g3d.preBfactor",
+            damage = "global_fields.g3d.Φ",              # 3D damage field
+            eta_av = "global_fields.gh.ηav",             # Depth-averaged viscosity
+            eta = "global_fields.g3d.η",                 # Full 3D viscosity (for initial_viscosity)
+            bed_speed = "global_fields.gh.bed_speed",    # Needed for weertman_c calculation
+            haf = "global_fields.gh.haf",                # Height above flotation, needed for weertman_c calculation
+            temperature = "global_fields.g3d.θ",         # 3D temperature field (for initial_temperature)
+            b = "global_fields.gh.b",                    # Bed elevation (static, but useful for reference)
+            history = "global_fields.g3d.strain_history" 
             )
 
-    output_freq = 1.0/365.25 #0.1
-    out_dir = "./Sorgenfri_2022_150res_min_thick10_glen_b_damage_$(glen_b_damage)_instant_healing_$(instant_healing)/"
+    output_freq = 0.0125/365.25 #0.1
+    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_true_instant_healing_false_ISMIP7_prep_merge_test_thanasis_dev_MPI"
        
-   isdir(out_dir) && rm(out_dir, force = false, recursive = true)
+   isdir(out_dir) && rm(out_dir, force = false, recursive = false)
    mkdir(out_dir) #make a clean folder for outputs
 
    # save git branch latest commint; for version

@@ -126,7 +126,8 @@ function GridField(grid::AbstractGrid, bed_array;
             Φ = zeros(grid.nx, grid.ny, grid.nσ),
             strain_history = zeros(grid.nx, grid.ny, grid.nσ),
             glen_b = zeros(grid.nx, grid.ny, grid.nσ),
-            quadrature_weights = grid.quadrature_weights
+            quadrature_weights = grid.quadrature_weights,
+            preBfactor = zeros(grid.nx, grid.ny, grid.nσ)
         )
         wu=UWavelets(nxuw=grid.nx+1,nyuw=grid.ny,levels=solver_params.levels, storage_only=true)
         wv=VWavelets(nxvw=grid.nx,nyvw=grid.ny+1,levels=solver_params.levels, storage_only=true)
@@ -141,7 +142,7 @@ function GridField(grid::AbstractGrid, bed_array;
     hydraulic_potential_b = deepcopy(initial_conditions.initial_hydraulic_potential_b)
     effective_pressure = deepcopy(initial_conditions.initial_effective_pressure)
     θ_ave = deepcopy(initial_conditions.initial_θ_ave)
-    preBfactor = deepcopy(initial_conditions.initial_preBfactor)
+    preBfactor_2d = deepcopy(initial_conditions.initial_preBfactor)
     ηav = deepcopy(initial_conditions.initial_viscosity[:,:,1]) #set to the viscosity on the first level for now
     
     gh=HGrid(
@@ -158,7 +159,7 @@ function GridField(grid::AbstractGrid, bed_array;
     hydraulic_potential_b = hydraulic_potential_b,
     effective_pressure = effective_pressure,
     θ_ave = θ_ave,
-    preBfactor = preBfactor,
+    preBfactor = preBfactor_2d,
     mpi_rank = mpi_rank
     )
 
@@ -198,7 +199,7 @@ function GridField(grid::AbstractGrid, bed_array;
     θ = deepcopy(initial_conditions.initial_temperature)
     Φ = deepcopy(initial_conditions.initial_damage)
     strain_history = deepcopy(initial_conditions.initial_strain_history)
-    preBfactor = deepcopy(initial_conditions.initial_preBfactor)
+    preBfactor_3d = ones(grid.nx, grid.ny, grid.nσ)
 
     g3_glen_b = zeros(size(η))
     @debug "Sigma-grid glen_b setup inputs" inputs = (
@@ -214,7 +215,14 @@ function GridField(grid::AbstractGrid, bed_array;
     for i = 1:grid.nx
         for j = 1:grid.ny
             for k = 1:grid.nσ
-                g3_glen_b[i,j,k] = glen_b.(θ[i,j,k], preBfactor[i,j,k], params.glen_a_ref[i,j], params.glen_n, params.glen_a_activation_energy, params.glen_temperature_ref, params.gas_const)
+                preBfactor_3d[i,j,k] = gh.preBfactor[i,j]/(grid.nσ*grid.quadrature_weights[k])
+                if params.glen_b_damage
+                    g3_glen_b[i,j,k] = glen_b.(θ[i,j,k], Φ[i,j,k], preBfactor_3d[i,j,k], 
+                        params.glen_a_ref[i,j], params.glen_n, params.glen_a_activation_energy, params.glen_temperature_ref, params.gas_const)
+                else
+                    g3_glen_b[i,j,k] = glen_b.(θ[i,j,k], preBfactor_3d[i,j,k], 
+                        params.glen_a_ref[i,j], params.glen_n, params.glen_a_activation_energy, params.glen_temperature_ref, params.gas_const)
+                end
             end
         end
     end
@@ -230,7 +238,7 @@ function GridField(grid::AbstractGrid, bed_array;
         strain_history = strain_history,
         glen_b = g3_glen_b,
         quadrature_weights = grid.quadrature_weights,
-        preBfactor = preBfactor
+        preBfactor = preBfactor_3d
     )
 
     #Wavelet-grid, u-component.

@@ -45,14 +45,14 @@ hydraulic_potential_b :: Array{T,2}                            # hydraulic poten
               σzzsurf :: Array{T,2}                            # Sigmazzsurf calculated in inversion (see in Arthern 2015 JGeophysRes)
               τx_surf :: Array{T,2}                            # Stress at surface u component
               τy_surf :: Array{T,2}                            # Stress at surface u component
-              τsurf :: Array{T,2}                              # Stress at surface
-              τx_bed :: Array{T,2}                             # Stress at bed u component
-              τy_bed :: Array{T,2}                             # Stress at bed v component
+                τsurf :: Array{T,2}                            # Stress at surface
+               τx_bed :: Array{T,2}                            # Stress at bed u component
+               τy_bed :: Array{T,2}                            # Stress at bed v component
            surf_speed :: Array{T,2}                            # Ice speed at the surface u magnitude
         shelf_heating :: Array{T,2}                            # Shelf heating rate calculated in inversion  (see in Arthern 2015 JGeophysRes)
    vert_shear_heating :: Array{T,2}                            # Vertical shear heating rate calculated in inversion (see in Arthern 2015 JGeophysRes)
          drag_heating :: Array{T,2}                            # SDrag heating rate calculated in inversion (see in Arthern 2015 JGeophysRes)
-         preBfactor   :: Array{T,2}                            # preBfactor calculated in inversion (see in Arthern 2015 JGeophysRes)
+           preBfactor :: Array{T,2}                            # preBfactor calculated in inversion (see in Arthern 2015 JGeophysRes)
              mpi_rank :: Array{T,2}                            # MPI rank for each cell (for visualization)
 end
 
@@ -174,7 +174,7 @@ function HGrid(;
     us = zeros(nxh,nyh) 
     vs = zeros(nxh,nyh)
     ub = zeros(nxh,nyh) 
-    vb= zeros(nxh,nyh)
+    vb = zeros(nxh,nyh)
     bed_speed = zeros(nxh,nyh)
     drag_coefficient = zeros(nxh,nyh)
     β = zeros(nxh,nyh)
@@ -186,16 +186,16 @@ function HGrid(;
     if !storage_only
         quad_f2[mask] = h[mask]./(3*ηav[mask])
     end
-    σzzsurf=zeros(nxh,nyh) 
-    τx_surf=zeros(nxh,nyh) 
-    τy_surf=zeros(nxh,nyh) 
-    τsurf=zeros(nxh,nyh) 
-    τx_bed=zeros(nxh,nyh) 
-    τy_bed =zeros(nxh,nyh) 
-    surf_speed=zeros(nxh,nyh) 
-    shelf_heating=zeros(nxh,nyh) 
-    vert_shear_heating=zeros(nxh,nyh) 
-    drag_heating=zeros(nxh,nyh) 
+    σzzsurf = zeros(nxh,nyh) 
+    τx_surf = zeros(nxh,nyh) 
+    τy_surf = zeros(nxh,nyh) 
+    τsurf = zeros(nxh,nyh) 
+    τx_bed = zeros(nxh,nyh) 
+    τy_bed = zeros(nxh,nyh) 
+    surf_speed = zeros(nxh,nyh) 
+    shelf_heating = zeros(nxh,nyh) 
+    vert_shear_heating = zeros(nxh,nyh) 
+    drag_heating = zeros(nxh,nyh) 
     #
     #preBfactor=ones(nxh,nyh) 
 

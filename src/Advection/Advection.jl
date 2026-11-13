@@ -1,6 +1,6 @@
 module Advection
 
-using Parameters
+using Parameters, Interpolations
 
 using WAVI: AbstractModel
 

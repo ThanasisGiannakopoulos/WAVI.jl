@@ -2,7 +2,7 @@ using WAVI, MAT, FileIO, Printf, NCDatasets
 
 function main()
 
-    path = "/home/tgia02/repos/WAVIConstructor.jl/examples/outputs/Greenland_Sorgenfri_2022_150.0m_basins_150m_res_min_thick10.0"
+    path = "/home/tgia02/repos/WAVIConstructor.jl/examples/outputs/Greenland_Sorgenfri_2022_150.0m_min_thick10.0_ISMIP7_prep_merge_test_thanasis_dev_MPI"
 
     input = NCDataset(path*"/wavi_input.nc")
 
@@ -16,8 +16,8 @@ function main()
     y0 = input["y"][1] - dy/2
 
     static_basepath = path
-    inversion_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/inversion/output/Sorgenfri_2022_150res_min_thick10_βpower0.1_Bpower_shelf0.1_Bpower_grounded0.05/"
-    inversion_iteration = 25
+    inversion_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/inversion/output/Sorgenfri_2022_150res_min_thick10_βpower0.1_Bpower_shelf0.1_Bpower_grounded0.05_ISMIP7_prep_merge_test_thanasis_dev_MPI/"
+    inversion_iteration = 2
 
     # ============================================================================
     # Load static fields (these don't change during inversion)
@@ -82,21 +82,21 @@ function main()
     grounded_fraction = mat_data["grounded_fraction"];  # Grounded fraction (nx, ny)
 
     # load damage and viscocity from checkpoint .jld2
-    checkpoint_file = load(inversion_output_path*"PChkpt_0000000025.jld2")
-    fields_3d = checkpoint_file["inversion_simulation"].model.fields.g3d
+    # checkpoint_file = load(inversion_output_path*"PChkpt_000000002.jld2")
+    # fields_3d = checkpoint_file["inversion_simulation"].model.fields.g3d
 
-    damage = fields_3d.Φ
-    viscosity = fields_3d.η
-    preBfactor = fields_3d.preBfactor
+    # damage = fields_3d.Φ
+    viscosity = mat_data["eta"]#fields_3d.η
+    preBfactor = mat_data["preBfactor_2d"] #fields_3d.preBfactor
 
     # Default WAVI parameter values (if not specified in your inversion)
     density_ice = 918.0  # Default from WAVI
     density_ocean = 1028.0  # Default from WAVI
     sea_level_wrt_geoid = 0.0  # Default from WAVI
 
-    bed_speed = checkpoint_file["inversion_simulation"].model.fields.gh.bed_speed#mat_data["bed_speed"]
-    haf = checkpoint_file["inversion_simulation"].model.fields.gh.haf #mat_data["haf"]
-    println("Loaded bed_speed and haf from .jld2 file")
+    # bed_speed = checkpoint_file["inversion_simulation"].model.fields.gh.bed_speed = mat_data["bed_speed"]
+    # haf = checkpoint_file["inversion_simulation"].model.fields.gh.haf #mat_data["haf"]
+    # println("Loaded bed_speed and haf from .jld2 file")
 
     # Create mask (same as h_mask)
     # mask is a boolean array (nx, ny) where true = ice exists, false = no ice
@@ -112,7 +112,7 @@ function main()
         initial_thickness = h,
         initial_viscosity = viscosity,
         initial_temperature = temp,
-        initial_damage = damage,
+        # initial_damage = damage,
         initial_u_veloc = u,
         initial_v_veloc = v,
         initial_preBfactor = preBfactor
@@ -129,7 +129,7 @@ function main()
     # NEW: if false, glen_b has preBfactor from g3d, else it has preBfactor and damage (phase-field)
     glen_b_damage = false
     # when false, there is no phase field history save
-    instant_healing = true
+    instant_healing = false
     params = Params(accumulation_rate = accumulation_rate,
                     #weertman_c = weertman_c,
                     evolveShelves = evolveShelves,
@@ -162,8 +162,8 @@ function main()
     #timestepping parameters
     niter0 = 0
     step_thickness = false
-    dt = 1.0/365.25
-    end_time = 30.0/365.25 #1. #20.
+    dt = 0.1/365.25
+    end_time = 1.0/365.25 #1. #20.
     chkpt_freq = 1.
     pchkpt_freq = 1.
 
@@ -187,21 +187,21 @@ function main()
             #grounded_fraction = model.fields.gh.grounded_fraction,
             #beta = model.fields.gh.β,                 # For calculating weertman_c
             #preBfactor = model.fields.gh.preBfactor,
-            damage = model.fields.g3d.Φ,              # 3D damage field
+            damage = "global_fields.g3d.Φ",              # 3D damage field
             #eta_av = model.fields.gh.ηav,             # Depth-averaged viscosity
             #eta = model.fields.g3d.η,                 # Full 3D viscosity (for initial_viscosity)
             #bed_speed = model.fields.gh.bed_speed,    # Needed for weertman_c calculation
             #haf = model.fields.gh.haf,                # Height above flotation, needed for weertman_c calculation
             #temperature = model.fields.g3d.θ,         # 3D temperature field (for initial_temperature)
             #b = model.fields.gh.b,                    # Bed elevation (static, but useful for reference)
-            history = model.fields.g3d.strain_history 
+            history = "global_fields.g3d.strain_history" 
             )
 
-    output_freq = 1.0/365.25 #0.1
+    output_freq = 0.1/365.25 #0.1
 
-    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_$(glen_b_damage)_instant_healing_$(instant_healing)/"
+    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_$(glen_b_damage)_instant_healing_$(instant_healing)_ISMIP7_prep_merge_test_thanasis_dev_MPI/"
        
-   isdir(out_dir) && rm(out_dir, force = true, recursive = true)
+   isdir(out_dir) && rm(out_dir, force = false, recursive = false)
    mkdir(out_dir) #make a clean folder for outputs
 
    # save git branch latest commint; for version

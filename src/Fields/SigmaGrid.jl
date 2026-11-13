@@ -47,5 +47,6 @@ quadrature_weights :: Vector{T} = 0.5*[ σ[2] .- σ[1] ; σ[3:end] .- σ[1:end-2
 Φ :: Array{T,3}; @assert size(Φ)==(nxs,nys,nσs)
 strain_history :: Array{T,3}; @assert size(strain_history)==(nxs,nys,nσs)
 preBfactor :: Array{T,3}; @assert size(preBfactor)==(nxs,nys,nσs)
-glen_b :: Array{T,3} = glen_b.(θ,preBfactor); @assert size(glen_b)==(nxs,nys,nσs)
+# glen_b :: Array{T,3} = glen_b.(θ,preBfactor); @assert size(glen_b)==(nxs,nys,nσs)
+glen_b :: Array{T,3}; @assert size(glen_b)==(nxs,nys,nσs)
 end

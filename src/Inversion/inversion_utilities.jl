@@ -139,13 +139,13 @@ function solve_dirichlet_neumann_velocities!(model, inversion,clock)
 
                 taux_resid_for_plot=zeros(gu.nxu,gu.nyu)
                 taux_resid_for_plot[gudata.mask_inner].=residpD[(1:gudata.ni)]
-                heatmap(taux_resid_for_plot') |> display                
+                # heatmap(taux_resid_for_plot') |> display                
                 tauy_resid_for_plot=zeros(gv.nxv,gv.nyv)
                 tauy_resid_for_plot[gvdata.mask_inner].=residpD[(gudata.ni+1):(gudata.ni+gvdata.ni)]
-                heatmap(tauy_resid_for_plot') |> display
+                # heatmap(tauy_resid_for_plot') |> display
                 sig_resid_for_plot=zeros(gh.nxh,gh.nyh)
                 sig_resid_for_plot[ghdata.mask].=residpD[(gudata.ni+gvdata.ni+1):(gudata.ni+gvdata.ni+ghdata.n)]
-                heatmap(sig_resid_for_plot') |> display
+                # heatmap(sig_resid_for_plot') |> display
 
                 true_rel_resid_norm_pD = norm(residpD)/norm(bSchur)
                 #compute total number of iterations:
@@ -1183,6 +1183,9 @@ function update_β_inversion!(model::AbstractModel,inversion)
     @unpack gh=model.fields
     @unpack inversion_params=inversion
     gh.β[gh.mask] .=  gh.β[gh.mask].*(gh.drag_heating[gh.mask]./inversion.model.fields.gh.drag_heating[gh.mask]).^inversion_params.βpower
+
+    println("in update_β_inversion! extrema(gh.β) = ", extrema(gh.β))
+
     return model
 end
 
@@ -1200,6 +1203,9 @@ function update_preBfactor_inversion!(model::AbstractModel,inversion)
     BPower[aground] .= inversion_params.Bpower_grounded
 
     gh.preBfactor[gh.mask] .= gh.preBfactor[gh.mask].*((gh.shelf_heating[gh.mask] .+ gh.vert_shear_heating[gh.mask])./(inversion.model.fields.gh.shelf_heating[gh.mask] .+ inversion.model.fields.gh.vert_shear_heating[gh.mask])).^BPower[gh.mask];
+    
+    # println("in update_preBfactor_inversion! extrema(gh.preBfactor) = ", extrema(gh.preBfactor))
+    
     return model
 end
 
@@ -1217,22 +1223,27 @@ function update_preBfactor_3d!(model::AbstractModel)
                 for k = 1:g3d.nσs
                     # Adjust preBfactor for each (i, j, k) so that the weighted sum gives the desired depth-averaged value
                  #   g3d.preBfactor[i,j,k] = gh.preBfactor[i,j] * g3d.quadrature_weights[k] / total_weight
-                    g3d.preBfactor[i,j,k] = gh.preBfactor[i,j]#/(g3d.nσs*g3d.quadrature_weights[k])  # Temp;wrong
+                    g3d.preBfactor[i,j,k] = gh.preBfactor[i,j]/(g3d.nσs*g3d.quadrature_weights[k]) 
                 end
             end
         end
     end
     
+    # println("in update_preBfactor_3d! extrema(g3d.preBfactor) = ", extrema(g3d.preBfactor))
+
+    #to verify the above?
     preBfactor_av = zeros(gh.nxh,gh.nyh)
     for k=1:g3d.nσs
        for j = 1:g3d.nys
           for i = 1:g3d.nxs
-            if gh.mask[i,j]
-                preBfactor_av[i,j] += g3d.quadrature_weights[k] * g3d.preBfactor[i,j,k]
-            end
+            #if gh.mask[i,j]
+            preBfactor_av[i,j] += g3d.quadrature_weights[k] * g3d.preBfactor[i,j,k]
+            #end
           end
        end
     end
+
+    # println("in update_preBfactor_3d! extrema(preBfactor_av) = ", extrema(preBfactor_av))
 
     return model
 end
