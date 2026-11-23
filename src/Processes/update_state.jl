@@ -245,7 +245,7 @@ function update_glen_b!(model::AbstractModel)
         fill_glen_b!(
             g3d.glen_b,
             g3d.θ,
-            g3d.Φ,
+            g3d.preBfactor,
             glen_a_ref_for_fill(model),
             params.glen_n,
             params.glen_a_activation_energy,
