@@ -2,7 +2,7 @@ using WAVI, MAT, FileIO, Printf, NCDatasets
 
 function main()
 
-    path = "/home/tgia02/repos/WAVIConstructor.jl/examples/outputs/Greenland_Sorgenfri_2022_150.0m_min_thick10.0_ISMIP7_prep_merge_test_thanasis_dev_MPI"
+    path = "/home/tgia02/repos/WAVIConstructor.jl/examples/outputs/Greenland_Sorgenfri_2022_150.0m_basins_150m_res_min_thick10.0"
 
     input = NCDataset(path*"/wavi_input.nc")
 
@@ -16,8 +16,8 @@ function main()
     y0 = input["y"][1] - dy/2
 
     static_basepath = path
-    inversion_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/inversion/output/Sorgenfri_2022_150res_min_thick10_βpower0.1_Bpower_shelf0.1_Bpower_grounded0.05_ISMIP7_prep_merge_test_thanasis_dev_MPI/"
-    relaxation_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/relaxation/output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_false_instant_healing_false_ISMIP7_prep_merge_test_thanasis_dev_MPI/"
+    inversion_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/inversion/output/Sorgenfri_2022_150res_min_thick10_βpower0.1_Bpower_shelf0.1_Bpower_grounded0.05_ISMIP7_prep_MPI_test_pr168/"
+    relaxation_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/relaxation/output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_false_instant_healing_false_ISMIP7_prep_MPI_test_pr168/"
 
     # ============================================================================
     # Load static fields (these don't change during inversion)
@@ -228,9 +228,9 @@ function main()
             )
 
     output_freq = 0.0125/365.25 #0.1
-    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_true_instant_healing_false_ISMIP7_prep_merge_test_thanasis_dev_MPI"
+    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_$(glen_b_damage)_instant_healing_$(instant_healing)_ISMIP7_prep_MPI_test_pr168"
        
-   isdir(out_dir) && rm(out_dir, force = false, recursive = false)
+   isdir(out_dir) && rm(out_dir, force = true, recursive = true)
    mkdir(out_dir) #make a clean folder for outputs
 
    # save git branch latest commint; for version
