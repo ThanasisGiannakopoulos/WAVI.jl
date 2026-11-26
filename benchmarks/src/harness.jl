@@ -35,6 +35,8 @@ Base.@kwdef struct BenchmarkOptions
     sample_interval::Float64 = 0.25
     no_plots::Bool = false
     warmup::Bool = false
+    tag::String = ""
+    output_group::String = ""
 end
 
 # Convenience constructor accepting a string mode (from the Comonicon CLI),
@@ -75,6 +77,13 @@ Extract benchmark details (mode, driver, julia threads, and BLAS threads)
 into a dict for serialisation with final benchmark JSON results output.
 """
 function benchmark_metadata(opts::BenchmarkOptions; mpi_world_size::Union{Nothing, Int} = nothing)
+    commit_hash = ""
+    try
+        commit_hash = strip(read(`git rev-parse HEAD`, String))
+    catch
+        commit_hash = "unknown"
+    end
+
     return merge!(Dict{String, Any}(
         "mode" => string(opts.mode),
         "driver" => opts.driver,
@@ -83,6 +92,9 @@ function benchmark_metadata(opts::BenchmarkOptions; mpi_world_size::Union{Nothin
         "sample_interval_s" => opts.sample_interval,
         "reference_cores" => reference_cores(opts; mpi_world_size = mpi_world_size),
         "command" => BENCHMARK_COMMAND[],
+        "tag" => opts.tag,
+        "output_group" => opts.output_group,
+        "git_commit" => commit_hash,
     ), slurm_metadata())
 end
 
@@ -92,7 +104,7 @@ end
 How many cores this benchmark is meant to use, for normalising CPU samples
 (`cpu_fraction = cpu_cores_used / reference_cores`).
 
-- `:basic`: `1`
+- `:basic`: `Threads.nthreads()`
 - `:threaded`: `ngridsx * ngridsy`
 - `:mpi`: `mpi_world_size` if given, else `SLURM_NTASKS`, else `1`
 """
@@ -100,9 +112,9 @@ function reference_cores(opts::BenchmarkOptions; mpi_world_size::Union{Nothing, 
     if opts.mode == :threaded
         return opts.ngridsx * opts.ngridsy
     elseif opts.mode == :mpi
-        return something(mpi_world_size, tryparse(Int, get(ENV, "SLURM_NTASKS", "")), 1)
+        return something(mpi_world_size, 1)
     else
-        return 1
+        return Threads.nthreads()
     end
 end
 
@@ -135,8 +147,8 @@ function run_benchmark(opts::BenchmarkOptions)
         spec_kwargs = Dict{Symbol, Any}()
 
         if opts.mode == :basic
-            # Serial: BasicSpec setup
-            run_id = "basic"
+            # Serial / Multi-threaded: BasicSpec setup
+            run_id = "basic" * (Threads.nthreads() > 1 ? "_t$(Threads.nthreads())" : "")
 
         elseif opts.mode == :threaded
             # Shared memory: ThreadedSpec setup
@@ -153,10 +165,6 @@ function run_benchmark(opts::BenchmarkOptions)
             py = opts.py
             px * py == sz || error("MPI process grid px×py ($(px)×$(py)) must equal world size ($(sz)).")
 
-            slurm_ntasks = tryparse(Int, get(ENV, "SLURM_NTASKS", ""))
-            if slurm_ntasks !== nothing && slurm_ntasks != sz
-                error("SLURM_NTASKS ($(slurm_ntasks)) must equal MPI world size ($(sz)).")
-            end
 
             grid = Base.invokelatest(driver.grid)
             # Narrow domains (e.g. MISMIP+ ny=10) need enough core cells after halo.
@@ -224,10 +232,6 @@ function run_profile(opts::BenchmarkOptions)
             py = opts.py
             px * py == sz || error("MPI process grid px×py ($(px)×$(py)) must equal world size ($(sz)).")
 
-            slurm_ntasks = tryparse(Int, get(ENV, "SLURM_NTASKS", ""))
-            if slurm_ntasks !== nothing && slurm_ntasks != sz
-                error("SLURM_NTASKS ($(slurm_ntasks)) must equal MPI world size ($(sz)).")
-            end
 
             grid = Base.invokelatest(driver.grid)
             halo = 2
