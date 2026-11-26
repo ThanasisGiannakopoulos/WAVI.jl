@@ -16,7 +16,7 @@ function main()
     y0 = input["y"][1] - dy/2
 
     static_basepath = path
-    inversion_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/inversion/output/Sorgenfri_2022_150res_min_thick10_βpower0.1_Bpower_shelf0.1_Bpower_grounded0.05_ISMIP7_prep_merge_test_thanasis_dev_MPI/"
+    inversion_output_path = "/home/tgia02/repos/WAVI.jl/examples/Greenland/inversion/output/Sorgenfri_2022_150res_min_thick10_βpower0.1_Bpower_shelf0.1_Bpower_grounded0.05_ISMIP7_prep_MPI_test_ec5b33a/"
     inversion_iteration = 2
 
     # ============================================================================
@@ -199,9 +199,9 @@ function main()
 
     output_freq = 0.1/365.25 #0.1
 
-    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_$(glen_b_damage)_instant_healing_$(instant_healing)_ISMIP7_prep_merge_test_thanasis_dev_MPI/"
-       
-   isdir(out_dir) && rm(out_dir, force = false, recursive = false)
+    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_$(glen_b_damage)_instant_healing_$(instant_healing)_ISMIP7_prep_MPI_test_ec5b33a/"
+
+   isdir(out_dir) && rm(out_dir, force = true, recursive = true)
    mkdir(out_dir) #make a clean folder for outputs
 
    # save git branch latest commint; for version

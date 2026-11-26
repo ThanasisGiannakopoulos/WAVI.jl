@@ -173,14 +173,66 @@ function update_thermodynamics_basal_melt!(model::AbstractModel)
 end
 
 """
-    update_glen_b!(model::AbstractModel)
-
 Update stiffness parameter B in Glen flow law.
+
+Multiple dispatch:
+without damage:
+    _update_glen_b_kernel!(
+        glen_b_arr,
+        θ,
+        preBfactor,
+        glen_a_ref,
+        glen_n,
+        glen_a_activation_energy,
+        glen_temperature_ref,
+        gas_const,
+    )
+
+with damage:
+    _update_glen_b_kernel!(
+        glen_b_arr,
+        θ,
+        Φ,
+        preBfactor,
+        glen_a_ref,
+        glen_n,
+        glen_a_activation_energy,
+        glen_temperature_ref,
+        gas_const,
+    )
+
+glen_b_arr calls function glen_b that has similar
+multiple dispatch syntax and has an if clause to
+include with and without damage case 
+(parameter.glen_b_damage=True and False, respectively)
 """
 @kernel function _update_glen_b_kernel!(
     glen_b_arr,
     θ,
+    preBfactor,
+    glen_a_ref,
+    glen_n,
+    glen_a_activation_energy,
+    glen_temperature_ref,
+    gas_const,
+)
+    i, j, k = @index(Global, NTuple)
+    @inbounds glen_b_arr[i, j, k] = glen_b(
+        θ[i, j, k],
+        preBfactor[i, j, k],
+        glen_a_ref[i, j],
+        glen_n,
+        glen_a_activation_energy,
+        glen_temperature_ref,
+        gas_const,
+    )
+end
+# with damage
+@kernel function _update_glen_b_kernel!(
+    glen_b_arr,
+    θ,
     Φ,
+    preBfactor,
     glen_a_ref,
     glen_n,
     glen_a_activation_energy,
@@ -191,6 +243,7 @@ Update stiffness parameter B in Glen flow law.
     @inbounds glen_b_arr[i, j, k] = glen_b(
         θ[i, j, k],
         Φ[i, j, k],
+        preBfactor[i, j, k],
         glen_a_ref[i, j],
         glen_n,
         glen_a_activation_energy,
@@ -202,18 +255,34 @@ end
 function update_glen_b!(model::AbstractModel)
     @unpack g3d = model.fields
     @unpack params = model
-    WAVI.Stencils.launch!(
-        _update_glen_b_kernel!,
-        g3d.glen_b,
-        g3d.θ,
-        g3d.preBfactor,
-        params.glen_a_ref,
-        params.glen_n,
-        params.glen_a_activation_energy,
-        params.glen_temperature_ref,
-        params.gas_const;
-        ndrange = (g3d.nxs, g3d.nys, g3d.nσs),
-    )
+    if params.glen_b_damage # ==True -> with damage, \Phi is phase-field
+        WAVI.Stencils.launch!(
+            _update_glen_b_kernel!,
+            g3d.glen_b,
+            g3d.θ,
+            g3d.Φ,
+            g3d.preBfactor,
+            params.glen_a_ref,
+            params.glen_n,
+            params.glen_a_activation_energy,
+            params.glen_temperature_ref,
+            params.gas_const;
+            ndrange = (g3d.nxs, g3d.nys, g3d.nσs),
+        )
+    else # without damage, no phase-field
+        WAVI.Stencils.launch!(
+            _update_glen_b_kernel!,
+            g3d.glen_b,
+            g3d.θ,
+            g3d.preBfactor,
+            params.glen_a_ref,
+            params.glen_n,
+            params.glen_a_activation_energy,
+            params.glen_temperature_ref,
+            params.gas_const;
+            ndrange = (g3d.nxs, g3d.nys, g3d.nσs),
+        )
+    end
     return model
 end
 

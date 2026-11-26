@@ -253,8 +253,8 @@ function driver()
    )
 
    output_freq = 1
-   out_dir = "./output/Sorgenfri_2022_150res_min_thick10_βpower$(βpower)_Bpower_shelf$(Bpower_shelf)_Bpower_grounded$(Bpower_grounded)_ISMIP7_prep_merge_test_thanasis_dev_MPI"
-   isdir(out_dir) && rm(out_dir, force = false, recursive = false)
+   out_dir = "./output/Sorgenfri_2022_150res_min_thick10_βpower$(βpower)_Bpower_shelf$(Bpower_shelf)_Bpower_grounded$(Bpower_grounded)_ISMIP7_prep_MPI_test_ec5b33a"
+   isdir(out_dir) && rm(out_dir, force = true, recursive = true)
    mkdir(out_dir) #make a clean folder for outputs
 
    # save git branch latest commint; for version

@@ -505,10 +505,29 @@ Compute the volume above floatation: integrated height above floatation for cell
 volume_above_floatation(h,b,params,grid) = sum(sum(height_above_floatation.(h,b,params)[height_above_floatation.(h,b, params) .> 0])) .* grid.dx .* grid.dy
 
 """
-    glen_b(temperature,damage,params)
-
 Compute stiffness parameter B in Glen flow law.
 
+Multiple dispatch:
+without damage:
+    glen_b(temperature, 
+           preBfactor, 
+           glen_a_ref, 
+           glen_n, 
+           glen_a_activation_energy, 
+           glen_temperature_ref, 
+           gas_const
+           )
+
+with damage:
+    glen_b(temperature, 
+           damage, # phase field Φ
+           preBfactor, 
+           glen_a_ref, 
+           glen_n, 
+           glen_a_activation_energy, 
+           glen_temperature_ref, 
+           gas_const
+           )
 """
 function glen_b(temperature, preBfactor, glen_a_ref, glen_n, glen_a_activation_energy, glen_temperature_ref, gas_const)
     glen_a0 = glen_a_ref*exp(+glen_a_activation_energy/(glen_temperature_ref*gas_const) )
