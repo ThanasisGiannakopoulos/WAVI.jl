@@ -1,11 +1,13 @@
 using Setfield
+using Logging
+
 """
 Iceberg(n_timesteps)
 
 Driver routine for iceberg simulation using WAVI.
 Defines parameters, initialises state, and runs n_timesteps.
 """
-function iceberg_test(;end_time=1000.)
+function iceberg_test(;end_time=1000.0, verbose=true)
 
 #Number of timesteps between plots
 n_steps_plot=Inf
@@ -88,7 +90,13 @@ model = Model(grid = grid,
 timestepping_params = TimesteppingParams(dt = 0.1, end_time = end_time)
 simulation = Simulation(model = model, 
                         timestepping_params = timestepping_params)
-run_simulation!(simulation)
+if verbose # print every loop @info
+    run_simulation!(simulation)
+else
+    with_logger(NullLogger()) do
+        run_simulation!(simulation)
+    end
+end
 
 h0=((36.0*0.3/(glen_a_ref))*(1.0/(9.81*918.0*(1-918.0/1028.0)))^3)^(1.0/4.0)
 u0 = simulation.model.grid.xxu*0.3/(2.0*h0) .+ solid_body_u

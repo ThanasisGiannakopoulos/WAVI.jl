@@ -1,7 +1,7 @@
 #This is a test of the inversion process with MISMIP_PLUS
-using WAVI 
+using WAVI, Logging
 
-function MISMIP_PLUS_inversion(simulation)
+function MISMIP_PLUS_inversion(simulation; verbose=true)
 
    model = simulation.model
 
@@ -77,8 +77,14 @@ function MISMIP_PLUS_inversion(simulation)
     inversion_simulation = InversionSimulation(model = model, 
                                         inversion = inversion,
                                         JKVstepping_params = JKVstepping_params)
-           
-    run_inversion_simulation!(inversion_simulation)
+    
+    if verbose # print every loop @info
+        run_inversion_simulation!(inversion_simulation)
+    else
+        with_logger(NullLogger()) do
+            run_inversion_simulation!(inversion_simulation)
+        end
+    end
 
     return inversion_simulation
 
