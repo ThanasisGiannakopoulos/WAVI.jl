@@ -199,7 +199,7 @@ function main()
 
     output_freq = 0.1/365.25 #0.1
 
-    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_$(glen_b_damage)_instant_healing_$(instant_healing)_ISMIP7_prep_MPI_test_ec5b33a/"
+    out_dir = "./output/Sorgenfri_2022_150res_min_thick10_glen_b_damage_$(glen_b_damage)_instant_healing_$(instant_healing)_ISMIP7_prep_MPI_test_ec5b33a_update_state.jl_update_velocities.jl/"
 
    isdir(out_dir) && rm(out_dir, force = true, recursive = true)
    mkdir(out_dir) #make a clean folder for outputs
