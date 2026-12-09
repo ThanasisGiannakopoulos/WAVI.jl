@@ -1,5 +1,5 @@
-using WAVI 
-function MISMIP_PLUS_Ice0()
+using WAVI, Logging 
+function MISMIP_PLUS_Ice0(;verbose=true)
     #Grid and boundary conditions
     nx = 80
     ny = 10
@@ -52,7 +52,13 @@ function MISMIP_PLUS_Ice0()
                         timestepping_params = timestepping_params)
             
     #perform the simulation
-    run_simulation!(simulation)
+    if verbose # print every loop @info
+        run_simulation!(simulation)
+    else
+        with_logger(NullLogger()) do
+            run_simulation!(simulation)
+        end
+    end
     return simulation
 end
 

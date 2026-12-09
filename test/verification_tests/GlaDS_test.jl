@@ -1,10 +1,11 @@
+using Logging
 """
 Iceberg(n_timesteps)
 
 Driver routine for GlaDS verification test using WAVI.
 Defines parameters, initialises state, and runs end_time_days/dt_days time steps.
 """
-function GlaDS_test(;dt_days=0.1, end_time_days=5.0, melt_rate=7.93e-11*(3600*24*365.25), do_visu)
+function GlaDS_test(;dt_days=0.1, end_time_days=5.0, melt_rate=7.93e-11*(3600*24*365.25), do_visu, verbose=true)
 
 # GlaDS test geometry
 nx, ny = 128, 4;
@@ -74,12 +75,24 @@ timestepping_params = TimesteppingParams(dt = dt, end_time = end_time, ntimestep
 simulation = Simulation(model = model, timestepping_params = timestepping_params);
 
 t = 0;
+if verbose # print every loop @info
 while round(t*365.25, digits=2) < end_time_days
-    model.fields.gh.bed_speed.=u_b.*model.params.sec_per_year; # [m/yr]
-    model.fields.gh.h.=h;
-    timestep!(simulation);
-    t = simulation.clock.time;
-    # println("t=",round(t*365.25, digits=2),", end_time=",round(end_time*365.25, digits=2)," [days]")
+        model.fields.gh.bed_speed.=u_b.*model.params.sec_per_year; # [m/yr]
+        model.fields.gh.h.=h;
+        timestep!(simulation);
+        t = simulation.clock.time;
+        # println("t=",round(t*365.25, digits=2),", end_time=",round(end_time*365.25, digits=2)," [days]")
+    end
+else   
+    with_logger(NullLogger()) do
+        while round(t*365.25, digits=2) < end_time_days
+            model.fields.gh.bed_speed.=u_b.*model.params.sec_per_year; # [m/yr]
+            model.fields.gh.h.=h;
+            timestep!(simulation);
+            t = simulation.clock.time;
+            # println("t=",round(t*365.25, digits=2),", end_time=",round(end_time*365.25, digits=2)," [days]")
+        end
+    end
 end
 
 # plot
