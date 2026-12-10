@@ -2,6 +2,9 @@ using Test, WAVI, LinearAlgebra, CairoMakie, ImageFiltering
 using Statistics
 using JLD2
 
+verbose = false #  for all tests, can do individually as well
+debug = true #  to print extra output for mean, norm, and extrema of preBfactor after inversion, and surface speed after forward run. Also save these fields as output.
+
 function check_test(name, value, limit; broken=false)
     passed = value < limit
     status = passed ? "PASS" : (broken ? "BROKEN" : "FAIL")
@@ -14,8 +17,6 @@ function check_test(name, value, limit; broken=false)
         @test value < limit
     end
 end
-
-verbose = false #  for all tests, can do individually as well
 
 @testset  "WAVI tests" begin
     @testset "Iceberg" begin
@@ -86,22 +87,26 @@ if true
                 @test 430000<glxtest[2]<490000
                 @test 430000<glxtest[3]<490000
             end
-            @show extrema(simulation.model.fields.gh.us)
-            @show mean(simulation.model.fields.gh.us)
-            @show norm(simulation.model.fields.gh.us)
+            
+            if debug
+                @show extrema(simulation.model.fields.gh.us)
+                @show mean(simulation.model.fields.gh.us)
+                @show norm(simulation.model.fields.gh.us)
 
-            @show extrema(inversion_simulation.model.fields.gh.preBfactor)
-            @show mean(inversion_simulation.model.fields.gh.preBfactor)
-            @show norm(inversion_simulation.model.fields.gh.preBfactor)
+                @show extrema(inversion_simulation.model.fields.gh.preBfactor)
+                @show mean(inversion_simulation.model.fields.gh.preBfactor)
+                @show norm(inversion_simulation.model.fields.gh.preBfactor)
+
+                jldsave("ISMIP7_prep_MPI_test_pr168.jld2";
+                    us = simulation.model.fields.gh.us,
+                    preBfactor = inversion_simulation.model.fields.gh.preBfactor
+                )
+            end
             # @test all((inversion_simulation.model.fields.gh.preBfactor) .< 1.1)
             # @test all((inversion_simulation.model.fields.gh.preBfactor) .> 0.9)
             @test all((inversion_simulation.model.fields.gh.preBfactor) .< 10.0)
             @test all((inversion_simulation.model.fields.gh.preBfactor) .> 0.1)
 
-            jldsave("ISMIP7_prep_MPI_test_pr168.jld2";
-                us = simulation.model.fields.gh.us,
-                preBfactor = inversion_simulation.model.fields.gh.preBfactor
-            )
             #check the melt rate for ice_1r is doing something sensible
             function m1(h, b)
                 draft = -(918.0 / 1028.0) * h
